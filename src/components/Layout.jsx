@@ -7,7 +7,7 @@ function Layout({ sesion, onCerrarSesion, children }) {
         <>
             <NavbarCliente sesion={sesion} onCerrarSesion={onCerrarSesion} />
             {children}
-            <Footer />
+            <Footer sesion={sesion} />
         </>
     );
 }

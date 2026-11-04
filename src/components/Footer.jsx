@@ -1,51 +1,10 @@
 import React from "react";
 import { Link, useLocation } from "react-router-dom";
+import { obtenerFooter } from "../data/navegacion";
 
-function obtenerEnlaces(ruta) {
-    if (ruta === "/home") {
-        return [
-            { to: "/productos", label: "Productos" },
-            { to: "/nosotros", label: "Nosotros" },
-            { to: "/contacto", label: "Contacto" },
-            { to: "/carrito", label: "Carrito" }
-        ];
-    }
-
-    if (ruta === "/nosotros") {
-        return [
-            { to: "/productos", label: "Productos" },
-            { to: "/contacto", label: "Contacto" },
-            { to: "/carrito", label: "Carrito" }
-        ];
-    }
-
-    if (ruta === "/contacto") {
-        return [
-            { to: "/productos", label: "Productos" },
-            { to: "/nosotros", label: "Nosotros" },
-            { to: "/carrito", label: "Carrito" }
-        ];
-    }
-
-    if (ruta === "/carrito") {
-        return [
-            { to: "/productos", label: "Productos" },
-            { to: "/nosotros", label: "Nosotros" },
-            { to: "/contacto", label: "Contacto" }
-        ];
-    }
-
-    return [
-        { to: "/home", label: "Inicio" },
-        { to: "/nosotros", label: "Nosotros" },
-        { to: "/contacto", label: "Contacto" },
-        { to: "/carrito", label: "Carrito" }
-    ];
-}
-
-function Footer() {
+function Footer({ sesion }) {
     const ubicacion = useLocation();
-    const enlaces = obtenerEnlaces(ubicacion.pathname);
+    const enlaces = obtenerFooter(sesion, ubicacion.pathname);
 
     return (
         <footer className="border-top py-4 mt-2">

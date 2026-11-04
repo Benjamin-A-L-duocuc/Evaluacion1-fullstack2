@@ -1,8 +1,10 @@
 import React from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
+import { obtenerMenuAdmin } from "../data/navegacion";
 
 function AdminLayout({ sesion, onCerrarSesion, active, children }) {
     const navegar = useNavigate();
+    const enlaces = obtenerMenuAdmin();
 
     if (!sesion || sesion.tipo !== "Administrador") {
         return <Navigate to="/" replace />;
@@ -33,21 +35,17 @@ function AdminLayout({ sesion, onCerrarSesion, active, children }) {
                 <div className="col-md-3">
                     <div className="admin-menu">
                         <p className="menu-titulo mb-0">Gestión</p>
-                        <Link className={active === "inicio" ? "activo" : ""} to="/admin">
-                            Inicio
-                        </Link>
-                        <Link
-                            className={active === "productos" ? "activo" : ""}
-                            to="/admin/productos"
-                        >
-                            Productos
-                        </Link>
-                        <Link
-                            className={active === "ventas" ? "activo" : ""}
-                            to="/admin/ventas"
-                        >
-                            Ventas
-                        </Link>
+                        {enlaces.map(function (enlace) {
+                            return (
+                                <Link
+                                    key={enlace.to}
+                                    className={active === enlace.clave ? "activo" : ""}
+                                    to={enlace.to}
+                                >
+                                    {enlace.label}
+                                </Link>
+                            );
+                        })}
                         <p className="menu-titulo mb-0 mt-3">Cuenta</p>
                         <a href="/" onClick={manejarCerrarSesion}>
                             Cerrar sesión

@@ -4,14 +4,14 @@ import { Container, Row, Col } from "react-bootstrap";
 import Boton from "../components/Boton";
 import EncabezadoPanel from "../components/EncabezadoPanel";
 import ProductCard from "../components/ProductCard";
+import { obtenerDestacados } from "../data/productos";
 
 function Home({ productos, onAgregar }) {
     const [correoNewsletter, setCorreoNewsletter] = useState("");
     const [avisoNewsletter, setAvisoNewsletter] = useState(false);
 
-    const destacados = productos.filter(function (producto) {
-        return producto.id === 1 || producto.id === 2;
-    });
+    const destacados = obtenerDestacados(productos, 2);
+    const esOferta = destacados.modo === "ofertas";
 
     function enviarNewsletter(evento) {
         evento.preventDefault();
@@ -88,10 +88,14 @@ function Home({ productos, onAgregar }) {
                 <Container>
                     <EncabezadoPanel
                         className="mb-4"
-                        titulo="Productos destacados"
+                        titulo={esOferta ? "Ofertas destacadas" : "Precios destacados"}
                         tituloAs="h2"
                         tituloClassName="mb-1"
-                        subtitulo="Lo más vendido de la temporada."
+                        subtitulo={
+                            esOferta
+                                ? "Los mejores precios con descuento de la temporada."
+                                : "Los productos más económicos del catálogo."
+                        }
                         accion={
                             <Boton variante="outline" to="/productos">
                                 Ver todos
@@ -100,17 +104,17 @@ function Home({ productos, onAgregar }) {
                     />
 
                     <Row className="justify-content-center g-4">
-                        {destacados.map(function (producto) {
-                            const descripcion =
-                                producto.id === 1
-                                    ? "Ligera, amortiguada y con suela antideslizante."
-                                    : "Transpirable, fresca y de corte deportivo.";
+                        {destacados.productos.map(function (producto) {
                             return (
                                 <Col md={5} key={producto.id}>
                                     <ProductCard
                                         producto={producto}
                                         onAgregar={onAgregar}
-                                        descripcion={descripcion}
+                                        usarOferta={esOferta}
+                                        descripcion={
+                                            producto.descripcionDestacada ||
+                                            producto.descripcionCorta
+                                        }
                                     />
                                 </Col>
                             );

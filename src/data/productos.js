@@ -22,6 +22,7 @@ export const productosIniciales = [
         stock: 25,
         stockCritico: 5,
         descripcionCorta: "Zapatilla ligera de running con amortiguación.",
+        descripcionDestacada: "Amortiguación reactiva para tus carreras diarias.",
         descripcion: "Zapatilla deportiva ligera con amortiguación de espuma reactiva y suela de caucho antideslizante. Pensada para tu carrera diaria, el gimnasio o el uso casual.",
         estrellas: "★★★★★",
         rating: 4.8,
@@ -62,6 +63,7 @@ export const productosIniciales = [
         stock: 18,
         stockCritico: 5,
         descripcionCorta: "Polera transpirable de corte deportivo.",
+        descripcionDestacada: "Frescura y transpirabilidad para entrenar sin parar.",
         descripcion: "Polera de corte deportivo con tela transpirable de secado rápido. Ideal para entrenar, correr o llevar un estilo casual fresco durante todo el día.",
         estrellas: "★★★★★",
         rating: 4.6,
@@ -102,6 +104,7 @@ export const productosIniciales = [
         stock: 30,
         stockCritico: 5,
         descripcionCorta: "Anillas de calistenia con correas ajustables.",
+        descripcionDestacada: "Fuerza y equilibrio con tu propio peso corporal.",
         descripcion: "Anillas de calistenia con correas ajustables y goma reforzada. Perfectas para dominadas, fondos y el desarrollo de fuerza y equilibrio con tu propio peso corporal.",
         estrellas: "★★★★★",
         rating: 4.9,
@@ -142,6 +145,7 @@ export const productosIniciales = [
         stock: 15,
         stockCritico: 5,
         descripcionCorta: "Par de mancuernas con ajuste rápido de peso.",
+        descripcionDestacada: "Cambia de peso en segundos y entrena en casa.",
         descripcion: "Par de mancuernas con sistema de ajuste rápido de peso. Cambia la carga en segundos y entrena todo el cuerpo en casa sin ocupar espacio con un set completo de discos.",
         estrellas: "★★★★★",
         rating: 4.7,
@@ -182,6 +186,7 @@ export const productosIniciales = [
         stock: 40,
         stockCritico: 5,
         descripcionCorta: "Short de entrenamiento de secado rápido.",
+        descripcionDestacada: "Libertad de movimiento y secado rápido.",
         descripcion: "Short de entrenamiento con tela de secado rápido y elasticidad en cuatro direcciones. Cómodo para correr, ir al gimnasio o entrenar en casa.",
         estrellas: "★★★★☆",
         rating: 4.5,
@@ -222,6 +227,7 @@ export const productosIniciales = [
         stock: 20,
         stockCritico: 5,
         descripcionCorta: "Paleta de ping pong con agarre y control.",
+        descripcionDestacada: "Precisión, agarre y control en cada partido.",
         descripcion: "Paleta profesional para ping pong con gomas de lija de gran agarre y madera liviana de 5 pliegues. Ideal para jugar en casa, el club o torneos recreativos.",
         estrellas: "★★★★☆",
         rating: 4.4,
@@ -293,6 +299,7 @@ export function crearProducto(datos) {
         stock: Number(datos.stock),
         stockCritico: Number(datos.stockCritico || 0),
         descripcionCorta: datos.descripcion || "Producto Athlex.",
+        descripcionDestacada: datos.descripcionDestacada || datos.descripcion || "Producto Athlex.",
         descripcion: datos.descripcion || "Producto Athlex.",
         estrellas: "★★★★★",
         rating: 5,
@@ -352,4 +359,34 @@ export function listarCategorias() {
 export function precioFinal(producto, usarOferta) {
     if (usarOferta && producto.precioOferta) return producto.precioOferta;
     return producto.precio;
+}
+
+export function obtenerDestacados(productos, cantidad) {
+    const limite = cantidad || 2;
+    const lista = Array.isArray(productos) ? productos : [];
+    const ofertas = lista.filter(function (producto) {
+        return producto.precioOferta !== null && producto.precioOferta !== undefined;
+    });
+
+    if (ofertas.length > 0) {
+        return {
+            modo: "ofertas",
+            productos: ofertas
+                .slice()
+                .sort(function (a, b) {
+                    return a.precioOferta - b.precioOferta || a.id - b.id;
+                })
+                .slice(0, limite)
+        };
+    }
+
+    return {
+        modo: "precios",
+        productos: lista
+            .slice()
+            .sort(function (a, b) {
+                return a.precio - b.precio || a.id - b.id;
+            })
+            .slice(0, limite)
+    };
 }
