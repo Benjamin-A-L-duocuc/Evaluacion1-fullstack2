@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Card, Badge } from "react-bootstrap";
+import { Card } from "react-bootstrap";
 import Boton from "./Boton";
 import Precio from "./Precio";
 
@@ -32,7 +32,6 @@ function ProductCard({
                 className="img-producto"
             />
             <Card.Body>
-                <Badge className="badge-stock mb-2">{producto.categoria}</Badge>
                 <Titulo className="card-title h5">{producto.nombre}</Titulo>
                 {mostrarDescripcion ? (
                     <p className="text-secondary small">
