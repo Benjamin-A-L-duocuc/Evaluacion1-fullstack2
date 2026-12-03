@@ -1,4 +1,4 @@
-import { obtenerDestacados } from "../data/productos";
+import { obtenerDestacados } from "../utils/destacados";
 
 describe("Destacados de la portada", function () {
     const productos = [

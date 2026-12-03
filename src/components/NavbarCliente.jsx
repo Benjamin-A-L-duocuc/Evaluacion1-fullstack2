@@ -2,13 +2,13 @@ import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Navbar, Nav, Container } from "react-bootstrap";
 import Boton from "./Boton";
-import { esAdministrador, obtenerNavegacion } from "../data/navegacion";
+import { esPersonal, obtenerNavegacion } from "../data/navegacion";
 
 function NavbarCliente({ sesion, onCerrarSesion }) {
     const ubicacion = useLocation();
     const navegar = useNavigate();
     const ruta = ubicacion.pathname;
-    const administrador = esAdministrador(sesion);
+    const personal = esPersonal(sesion);
     const enlaces = obtenerNavegacion(sesion);
 
     function esActiva(destino) {
@@ -29,7 +29,7 @@ function NavbarCliente({ sesion, onCerrarSesion }) {
             <Container>
                 <Navbar.Brand
                     as={Link}
-                    to={administrador ? "/admin" : "/home"}
+                    to={personal ? "/admin" : "/home"}
                     className="fw-bold"
                 >
                     🏃 Athlex
@@ -64,7 +64,7 @@ function NavbarCliente({ sesion, onCerrarSesion }) {
                             </a>
                         </Nav.Item>
                     </Nav>
-                    {administrador ? null : (
+                    {personal ? null : (
                         <Boton
                             to="/carrito"
                             className="ms-lg-3 d-inline-flex align-items-center gap-2"

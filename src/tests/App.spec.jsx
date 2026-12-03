@@ -7,6 +7,17 @@ describe("Aplicación Athlex", function () {
         localStorage.clear();
         sessionStorage.clear();
         window.history.pushState({}, "", "/");
+
+        window.fetch = function () {
+            const datos = [];
+            return Promise.resolve({
+                status: 200,
+                ok: true,
+                text: function () {
+                    return Promise.resolve(JSON.stringify(datos));
+                }
+            });
+        };
     });
 
     it("renderiza la portada de inicio de sesión en la ruta principal", function () {

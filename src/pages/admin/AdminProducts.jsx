@@ -7,12 +7,6 @@ import EstadoVacio from "../../components/EstadoVacio";
 import Precio from "../../components/Precio";
 import ProductoCampos from "../../components/ProductoCampos";
 import {
-    crearProducto,
-    actualizarProducto,
-    eliminarProducto,
-    reiniciarProductos
-} from "../../data/productos";
-import {
     validarRequerido,
     validarRangoLargo,
     validarLargoMax,
@@ -90,14 +84,61 @@ function hayErrores(errores) {
     });
 }
 
-function AdminProducts({ productos, recargarProductos }) {
+function AdminProducts({
+    productos,
+    categorias,
+    onCrear,
+    onActualizar,
+    onEliminar,
+    recargarProductos
+}) {
     const [nuevo, setNuevo] = useState({ ...FORM_VACIO });
     const [erroresNuevo, setErroresNuevo] = useState({});
     const [aviso, setAviso] = useState("");
+    const [error, setError] = useState("");
 
     const [productoEditar, setProductoEditar] = useState(null);
     const [editar, setEditar] = useState({ ...FORM_VACIO });
     const [erroresEditar, setErroresEditar] = useState({});
+
+    const nombresCategorias = (categorias || []).map(function (categoria) {
+        return categoria.nombre;
+    });
+
+    function limpiarAvisos() {
+        setAviso("");
+        setError("");
+    }
+
+    function construirPayload(datos, base) {
+        const categoria = (categorias || []).find(function (item) {
+            return item.nombre === datos.categoria;
+        });
+        const codigo = String(datos.codigo).trim();
+
+        return {
+            codigo: codigo,
+            nombre: String(datos.nombre).trim(),
+            descripcion: datos.descripcion,
+            descripcionCorta: datos.descripcion || "Producto Athlex.",
+            categoriaId: categoria ? categoria.id : null,
+            precio: Number(datos.precio),
+            precioOferta: base ? base.precioOferta : null,
+            stock: Number(datos.stock),
+            stockCritico:
+                String(datos.stockCritico).trim() === ""
+                    ? 5
+                    : Number(datos.stockCritico),
+            urlImagen:
+                (base && base.urlImagen) ||
+                "https://picsum.photos/seed/athlex-" + encodeURIComponent(codigo) + "/600/400",
+            altImagen: String(datos.nombre).trim(),
+            tallas: base && Array.isArray(base.tallas) ? base.tallas.join(",") : "",
+            rating: base ? base.rating : 5,
+            resenas: base ? base.resenas : 0,
+            activo: base ? base.activo : true
+        };
+    }
 
     function cambiarNuevo(campo, valor) {
         const datos = { ...nuevo, [campo]: valor };
@@ -105,7 +146,7 @@ function AdminProducts({ productos, recargarProductos }) {
         if (erroresNuevo[campo]) {
             setErroresNuevo({ ...erroresNuevo, [campo]: REGLAS[campo](valor) || "" });
         }
-        if (aviso) setAviso("");
+        limpiarAvisos();
     }
 
     function enviarNuevo(evento) {
@@ -114,17 +155,22 @@ function AdminProducts({ productos, recargarProductos }) {
         setErroresNuevo(errores);
         if (hayErrores(errores)) return;
 
-        crearProducto(nuevo);
-        recargarProductos();
-        setNuevo({ ...FORM_VACIO });
-        setErroresNuevo({});
-        setAviso("Producto agregado correctamente al catálogo.");
+        limpiarAvisos();
+        onCrear(construirPayload(nuevo, null))
+            .then(function () {
+                setNuevo({ ...FORM_VACIO });
+                setErroresNuevo({});
+                setAviso("Producto agregado correctamente al catálogo.");
+            })
+            .catch(function (excepcion) {
+                setError(excepcion.message || "No se pudo crear el producto.");
+            });
     }
 
     function limpiarNuevo() {
         setNuevo({ ...FORM_VACIO });
         setErroresNuevo({});
-        setAviso("");
+        limpiarAvisos();
     }
 
     function abrirEditar(producto) {
@@ -161,33 +207,38 @@ function AdminProducts({ productos, recargarProductos }) {
         setErroresEditar(errores);
         if (hayErrores(errores)) return;
 
-        actualizarProducto(productoEditar.id, {
-            codigo: editar.codigo,
-            nombre: editar.nombre,
-            categoria: editar.categoria,
-            descripcion: editar.descripcion,
-            descripcionCorta: editar.descripcion || "Producto Athlex.",
-            precio: Number(editar.precio),
-            stock: Number(editar.stock),
-            stockCritico: Number(editar.stockCritico || 0)
-        });
-        recargarProductos();
-        setAviso("Producto actualizado correctamente.");
-        cerrarEditar();
+        limpiarAvisos();
+        onActualizar(productoEditar.id, construirPayload(editar, productoEditar))
+            .then(function () {
+                setAviso("Producto actualizado correctamente.");
+                cerrarEditar();
+            })
+            .catch(function (excepcion) {
+                setError(excepcion.message || "No se pudo actualizar el producto.");
+            });
     }
 
     function eliminar(producto) {
-        if (!window.confirm("¿Eliminar el producto " + producto.nombre + "?")) return;
-        eliminarProducto(producto.id);
-        recargarProductos();
-        setAviso("Producto eliminado del catálogo.");
+        if (!window.confirm("¿Desactivar el producto " + producto.nombre + "?")) return;
+        limpiarAvisos();
+        onEliminar(producto.id)
+            .then(function () {
+                setAviso("Producto desactivado del catálogo.");
+            })
+            .catch(function (excepcion) {
+                setError(excepcion.message || "No se pudo desactivar el producto.");
+            });
     }
 
-    function restaurarCatalogo() {
-        if (!window.confirm("¿Restaurar el catálogo original de demostración?")) return;
-        reiniciarProductos();
-        recargarProductos();
-        setAviso("Catálogo restaurado con los productos de demostración.");
+    function actualizarCatalogo() {
+        limpiarAvisos();
+        recargarProductos()
+            .then(function () {
+                setAviso("Catálogo actualizado desde el servidor.");
+            })
+            .catch(function (excepcion) {
+                setError(excepcion.message || "No se pudo actualizar el catálogo.");
+            });
     }
 
     return (
@@ -199,13 +250,14 @@ function AdminProducts({ productos, recargarProductos }) {
                 tituloClassName="h3 mb-1"
                 subtitulo="Administra los productos disponibles en tu sitio."
                 accion={
-                    <Boton type="button" variante="outline" onClick={restaurarCatalogo}>
-                        Restaurar catálogo
+                    <Boton type="button" variante="outline" onClick={actualizarCatalogo}>
+                        Actualizar catálogo
                     </Boton>
                 }
             />
 
             <AlertMessage show={Boolean(aviso)}>{aviso}</AlertMessage>
+            <AlertMessage tipo="error" show={Boolean(error)}>{error}</AlertMessage>
 
             <Card className="p-3 mb-4">
                 <div className="d-flex justify-content-between align-items-center mb-2">
@@ -266,7 +318,7 @@ function AdminProducts({ productos, recargarProductos }) {
                                                 type="button"
                                                 variante="outline"
                                                 tamano="sm"
-                                                title="Eliminar"
+                                                title="Desactivar"
                                                 onClick={function () {
                                                     eliminar(producto);
                                                 }}
@@ -283,7 +335,7 @@ function AdminProducts({ productos, recargarProductos }) {
                 {productos.length === 0 ? (
                     <EstadoVacio
                         variante="texto"
-                        mensaje="No hay productos. Usa el formulario de abajo o restaura el catálogo."
+                        mensaje="No hay productos. Usa el formulario de abajo para agregar el primero."
                     />
                 ) : null}
             </Card>
@@ -297,6 +349,7 @@ function AdminProducts({ productos, recargarProductos }) {
                         errores={erroresNuevo}
                         onCambiar={cambiarNuevo}
                         conPlaceholders
+                        categorias={nombresCategorias}
                     />
 
                     <div className="d-flex gap-2">
@@ -323,6 +376,7 @@ function AdminProducts({ productos, recargarProductos }) {
                             datos={editar}
                             errores={erroresEditar}
                             onCambiar={cambiarEditar}
+                            categorias={nombresCategorias}
                         />
                     </Modal.Body>
                     <Modal.Footer>

@@ -4,8 +4,10 @@ import Boton from "../../components/Boton";
 import EncabezadoPanel from "../../components/EncabezadoPanel";
 import Precio from "../../components/Precio";
 import SummaryCard from "../../components/SummaryCard";
+import { esAdministrador } from "../../data/navegacion";
 
-function AdminHome({ productos, ventas }) {
+function AdminHome({ productos, ventas, sesion }) {
+    const administrador = esAdministrador(sesion);
     const categorias = productos.reduce(function (lista, producto) {
         if (!lista.includes(producto.categoria)) lista.push(producto.categoria);
         return lista;
@@ -59,10 +61,16 @@ function AdminHome({ productos, ventas }) {
                     titulo="Gestión de productos"
                     tituloAs="h2"
                     tituloClassName="h5 mb-1"
-                    subtitulo="Administra los productos disponibles en tu sitio: agrega, edita o elimina artículos del catálogo."
+                    subtitulo={
+                        administrador
+                            ? "Administra los productos disponibles en tu sitio: agrega, edita o desactiva artículos del catálogo."
+                            : "Los productos los administra un usuario con perfil Administrador."
+                    }
                     subtituloClassName="text-secondary small mb-0"
                     accion={
-                        <Boton to="/admin/productos">Ir a gestión</Boton>
+                        administrador ? (
+                            <Boton to="/admin/productos">Ir a gestión</Boton>
+                        ) : null
                     }
                 />
             </Card>
@@ -105,8 +113,9 @@ function AdminHome({ productos, ventas }) {
             ) : null}
 
             <p className="text-secondary small mt-4 mb-0">
-                Panel protegido con sesión local: solo el perfil{" "}
-                <strong>Administrador</strong> puede ingresar desde el inicio de sesión.
+                Panel protegido con sesión y token JWT: los perfiles{" "}
+                <strong>Administrador</strong> y <strong>Vendedor</strong> pueden ingresar. Solo el
+                administrador puede modificar productos y ventas.
             </p>
         </>
     );

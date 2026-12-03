@@ -1,12 +1,12 @@
 import React from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { obtenerMenuAdmin } from "../data/navegacion";
+import { esPersonal, obtenerMenuAdmin } from "../data/navegacion";
 
 function AdminLayout({ sesion, onCerrarSesion, active, children }) {
     const navegar = useNavigate();
-    const enlaces = obtenerMenuAdmin();
+    const enlaces = obtenerMenuAdmin(sesion);
 
-    if (!sesion || sesion.tipo !== "Administrador") {
+    if (!esPersonal(sesion)) {
         return <Navigate to="/" replace />;
     }
 
@@ -27,6 +27,9 @@ function AdminLayout({ sesion, onCerrarSesion, active, children }) {
                 <div className="ms-auto d-flex align-items-center gap-2">
                     <span className="text-secondary small d-none d-md-inline">
                         {sesion ? "Hola, " + sesion.nombre : ""}
+                    </span>
+                    <span className="badge bg-secondary text-uppercase">
+                        {sesion ? sesion.tipo : ""}
                     </span>
                 </div>
             </nav>

@@ -5,13 +5,14 @@ import CampoFormulario from "../components/CampoFormulario";
 import {
     validarRequerido,
     validarLargoMax,
+    validarRangoLargo,
     reglaClave,
     reglaRun,
     reglaCorreoRequerido,
     reglaNombre
 } from "../utils/validaciones";
 
-function Login({ iniciarSesion }) {
+function Login({ iniciarSesion, registrarCuenta }) {
     const navegar = useNavigate();
     const [tab, setTab] = useState("ingresar");
 
@@ -36,10 +37,19 @@ function Login({ iniciarSesion }) {
         direccion: ""
     });
     const [avisoRegistro, setAvisoRegistro] = useState("");
+    const [errorRegistro, setErrorRegistro] = useState("");
 
     function reglaClaveConfirmar(valor) {
         if (!validarRequerido(valor)) return "Confirma tu contraseña.";
         if (valor !== registro.clave) return "Las contraseñas no coinciden.";
+        return null;
+    }
+
+    function reglaClaveRegistro(valor) {
+        if (!validarRequerido(valor)) return "La contraseña es requerida.";
+        if (!validarRangoLargo(valor, 6, 10)) {
+            return "La contraseña debe tener entre 6 y 10 caracteres.";
+        }
         return null;
     }
 
@@ -66,24 +76,35 @@ function Login({ iniciarSesion }) {
 
         if (errorCorreo || errorClave) return;
 
-        const usuario = iniciarSesion(login.correo, login.clave);
-        if (!usuario) {
-            setAvisoLogin("Correo o contraseña incorrectos. Revisa tus datos.");
-            return;
-        }
+        setAvisoLogin("Verificando credenciales…");
 
-        window.alert("Bienvenido, " + usuario.nombre + ".");
-        navegar(usuario.tipo === "Administrador" ? "/admin" : "/home");
+        iniciarSesion(login.correo, login.clave)
+            .then(function (usuario) {
+                window.alert("Bienvenido, " + usuario.nombre + ".");
+                navegar(
+                    usuario.tipo === "Administrador" || usuario.tipo === "Vendedor"
+                        ? "/admin"
+                        : "/home"
+                );
+            })
+            .catch(function (excepcion) {
+                setAvisoLogin(
+                    excepcion.message ||
+                        "Correo o contraseña incorrectos. Revisa tus datos."
+                );
+            });
     }
 
     function cambiarRegistro(campo, valor) {
         setRegistro({ ...registro, [campo]: valor });
+        if (avisoRegistro) setAvisoRegistro("");
+        if (errorRegistro) setErrorRegistro("");
 
         const reglas = {
             nombre: reglaNombre,
             rut: reglaRun,
             correo: reglaCorreoRequerido,
-            clave: reglaClave,
+            clave: reglaClaveRegistro,
             claveConfirmar: reglaClaveConfirmar,
             direccion: reglaDireccion
         };
@@ -99,7 +120,7 @@ function Login({ iniciarSesion }) {
             nombre: reglaNombre(registro.nombre) || "",
             rut: reglaRun(registro.rut) || "",
             correo: reglaCorreoRequerido(registro.correo) || "",
-            clave: reglaClave(registro.clave) || "",
+            clave: reglaClaveRegistro(registro.clave) || "",
             claveConfirmar: reglaClaveConfirmar(registro.claveConfirmar) || "",
             direccion: reglaDireccion(registro.direccion) || ""
         };
@@ -111,25 +132,27 @@ function Login({ iniciarSesion }) {
         });
         if (hayError) return;
 
-        setAvisoRegistro(
-            "Solicitud de cuenta validada correctamente. (Demostración: los datos no se guardan.)"
-        );
-        setRegistro({
-            nombre: "",
-            rut: "",
-            correo: "",
-            clave: "",
-            claveConfirmar: "",
-            direccion: ""
-        });
-        setErroresRegistro({
-            nombre: "",
-            rut: "",
-            correo: "",
-            clave: "",
-            claveConfirmar: "",
-            direccion: ""
-        });
+        setAvisoRegistro("");
+        setErrorRegistro("");
+
+        registrarCuenta({
+            nombre: registro.nombre,
+            rut: registro.rut,
+            correo: registro.correo,
+            clave: registro.clave,
+            direccion: registro.direccion
+        })
+            .then(function (usuario) {
+                window.alert("Tu cuenta fue creada correctamente. ¡Bienvenido!");
+                navegar(
+                    usuario.tipo === "Administrador" || usuario.tipo === "Vendedor"
+                        ? "/admin"
+                        : "/home"
+                );
+            })
+            .catch(function (excepcion) {
+                setErrorRegistro(excepcion.message || "No se pudo crear la cuenta.");
+            });
     }
 
     return (
@@ -332,6 +355,14 @@ function Login({ iniciarSesion }) {
                             </div>
 
                             <div
+                                className={"alert aviso-error" + (errorRegistro ? "" : " d-none")}
+                                id="errorRegistro"
+                                role="alert"
+                            >
+                                {errorRegistro}
+                            </div>
+
+                            <div
                                 className={"alert aviso-ok" + (avisoRegistro ? "" : " d-none")}
                                 id="avisoRegistro"
                             >
@@ -342,8 +373,8 @@ function Login({ iniciarSesion }) {
                                 Crear cuenta
                             </Boton>
                             <p className="text-secondary small mt-2 mb-0 text-center">
-                                Demostración visual: el registro valida los datos, pero la cuenta no se
-                                crea en esta entrega.
+                                La cuenta se crea en el servidor con el rol Cliente y se inicia
+                                sesión automáticamente.
                             </p>
                         </form>
                     </div>
@@ -364,6 +395,12 @@ function Login({ iniciarSesion }) {
                             <span>🛠 Administrador</span>
                             <span>
                                 <strong>admin@duoc.cl</strong> / admin123
+                            </span>
+                        </div>
+                        <div className="list-group-item d-flex justify-content-between">
+                            <span>🧾 Vendedor</span>
+                            <span>
+                                <strong>vendedor@duoc.cl</strong> / vendedor1
                             </span>
                         </div>
                     </div>

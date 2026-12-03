@@ -1,57 +1,39 @@
-# Athlex Store — React
+# Athlex Store — Frontend React
 
-Migración de la tienda deportiva Athlex desde HTML/CSS/JS a React, usando
-Create React App, JavaScript/JSX, React Bootstrap, React Router y persistencia
-con `localStorage`/`sessionStorage`.
+Tienda deportiva online desarrollada con React, React Router y React Bootstrap, integrada con un backend REST Spring Boot + PostgreSQL mediante JWT.
 
-## Estado del repositorio
+## Descripción
 
-Este repositorio se construye en 3 commits:
+El frontend permite:
 
-1. **Benjamin** — estructura base, estilos, datos, CRUD, persistencia, rutas,
-   Login, Home, catálogo, carrito y plantilla de producto. Las vistas de los
-   demás integrantes quedan como placeholders para que el proyecto compile.
-2. **Williams** — detalle de producto, Categorías, Ofertas y Nosotros.
-3. **Jonathan** — Contacto, Checkout, compra exitosa/fallida, panel de
-   administración y pruebas unitarias con Jasmine/Karma.
+- Explorar el catálogo público con búsqueda, filtros por categoría y ofertas.
+- Ver el detalle de cada producto y administrar un carrito persistente.
+- Registrarse, iniciar sesión y mantener la sesión con JWT.
+- Finalizar compras reales contra el backend (creación de boletas y descuento de stock).
+- Administrar productos y ventas desde un panel según el rol.
+- Restringir vistas y acciones para Administrador, Vendedor y Cliente.
 
-## Rutas
+## Requisitos
 
-| Ruta | Vista |
-|---|---|
-| `/` | Login y registro |
-| `/home` | Inicio |
-| `/productos` | Catálogo con búsqueda y filtro por categoría |
-| `/productos/:id` | Detalle de producto |
-| `/categorias` | Productos agrupados por categoría |
-| `/ofertas` | Productos con precio de oferta |
-| `/nosotros` | Información de la empresa y del equipo |
-| `/contacto` | Formulario de contacto |
-| `/carrito` | Carrito de compras |
-| `/checkout` | Datos de envío y pago |
-| `/compra-exitosa` | Resumen de compra exitosa |
-| `/compra-fallida` | Pago rechazado |
-| `/producto-plantilla` | Plantilla base para nuevos productos |
-| `/admin` | Panel de administración |
-| `/admin/productos` | CRUD de productos |
-| `/admin/ventas` | Historial y estados de ventas |
+- Node.js 18 o superior.
+- npm.
+- Backend Athlex Store en ejecución (`http://localhost:4040`).
 
-## Cuentas de demostración
+## Configuración
 
-- Cliente: `cliente@duoc.cl` / `client1`
-- Administrador: `admin@duoc.cl` / `admin123`
+Copie `.env.example` como `.env` en la raíz del proyecto:
 
-## Datos y persistencia
+```powershell
+Copy-Item .env.example .env
+```
 
-- `src/data/productos.js`: catálogo inicial y CRUD de productos.
-- `src/data/carrito.js`: carrito persistido en `localStorage`.
-- `src/data/ventas.js`: ventas de demostración y CRUD.
-- `src/data/usuarios.js`: cuentas de demostración.
-- `src/utils/sesion.js`: sesión en `sessionStorage`.
-- `src/utils/validaciones.js`: reglas reutilizables (RUT, correo, precios, etc.).
+Contenido:
 
-El carrito parte con la Zapatilla Runner Pro (1 unidad) y la Polera Deportiva
-Air (2 unidades) para reproducir el total de `$99.970` del prototipo HTML.
+```bash
+REACT_APP_API_URL=http://localhost:4040/api/v1
+```
+
+Si no se define, el cliente usa `http://localhost:4040/api/v1` por defecto.
 
 ## Comandos
 
@@ -59,18 +41,79 @@ Air (2 unidades) para reproducir el total de `$99.970` del prototipo HTML.
 npm install
 npm start
 npm run build
-```
-
-Las pruebas con Jasmine/Karma se incorporan en el commit de Jonathan:
-
-```bash
 npm test
 ```
 
-## Tecnologías
+- `npm start`: servidor de desarrollo en `http://localhost:3000`.
+- `npm run build`: build de producción.
+- `npm test`: pruebas con Jasmine/Karma.
 
-- React 18
-- React Router 6
-- React Bootstrap 2 + Bootstrap 5
-- JavaScript / JSX
-- Jasmine + Karma + jsdom (desde el commit de Jonathan)
+En Windows, si PowerShell bloquea `npm.ps1`, use `npm.cmd`.
+
+## Cuentas de demostración
+
+| Rol | Correo | Contraseña |
+|---|---|---|
+| Administrador | `admin@duoc.cl` | `admin123` |
+| Vendedor | `vendedor@duoc.cl` | `vendedor1` |
+| Cliente | `cliente@duoc.cl` | `client1` |
+
+## Integración con el backend
+
+| Archivo | Responsabilidad |
+|---|---|
+| `src/services/api.js` | Cliente fetch, token Bearer, `ApiError`, detección de fallos de conexión. |
+| `src/services/athlexApi.js` | Funciones por recurso: auth, productos, categorías, boletas y usuarios. |
+| `src/services/adaptadores.js` | Normalización de datos de la API al formato de las vistas. |
+| `src/utils/sesion.js` | Persistencia de token y sesión en `localStorage`. |
+| `src/App.js` | Carga de catálogo, rehidratación de sesión, rutas y operaciones. |
+
+### Endpoints consumidos
+
+- `POST /auth/login`, `POST /auth/register`, `GET /auth/me`.
+- `GET /productos`, `GET /productos/{id}`, `POST/PUT/DELETE /productos`.
+- `GET /categorias`.
+- `GET /boletas`, `POST /boletas`, `PATCH /boletas/{id}/estado`, `DELETE /boletas/{id}`.
+
+## Roles y rutas
+
+| Ruta | Acceso |
+|---|---|
+| `/` | Login y registro; redirige según el rol. |
+| `/home`, `/productos`, `/categorias`, `/ofertas`, `/nosotros`, `/contacto` | Público (con sesión para comprar). |
+| `/productos/:id` | Público. |
+| `/carrito` | Cliente. |
+| `/checkout` | Cliente autenticado. |
+| `/compra-exitosa`, `/compra-fallida` | Cliente. |
+| `/admin` | Administrador y Vendedor. |
+| `/admin/productos` | Solo Administrador. |
+| `/admin/ventas` | Administrador y Vendedor. |
+
+## Estructura
+
+```text
+src/
+├── components/       Componentes reutilizables (layout, tarjetas, formularios)
+├── data/             Navegación, carrito y utilidades de datos
+├── pages/            Vistas de la tienda y del panel
+├── services/         Cliente HTTP, API y adaptadores
+└── utils/            Sesión, formato y validaciones
+```
+
+## Pruebas
+
+```bash
+npm.cmd test
+npm.cmd run build
+```
+
+Resultado verificado: 59 pruebas aprobadas y build de producción exitoso.
+
+## Documentación del proyecto
+
+La documentación completa se encuentra en la carpeta `documentacion/` del repositorio principal:
+
+- ERS.
+- Manual de usuario con capturas.
+- Documentación de APIs e integración.
+- Planilla de endpoints.

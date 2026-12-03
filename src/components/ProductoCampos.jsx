@@ -2,15 +2,21 @@ import React from "react";
 import { Row, Col } from "react-bootstrap";
 import CampoFormulario from "./CampoFormulario";
 
-const CATEGORIAS = ["Calzado", "Ropa", "Accesorios"];
+const CATEGORIAS_POR_DEFECTO = ["Calzado", "Ropa", "Accesorios"];
 
 function ProductoCampos({
     idPrefix = "",
     datos,
     errores,
     onCambiar,
-    conPlaceholders = false
+    conPlaceholders = false,
+    categorias
 }) {
+    const opcionesCategoria =
+        Array.isArray(categorias) && categorias.length > 0
+            ? categorias
+            : CATEGORIAS_POR_DEFECTO;
+
     function idCampo(base) {
         if (!idPrefix) return base;
         return idPrefix + base.charAt(0).toUpperCase() + base.slice(1);
@@ -50,7 +56,7 @@ function ProductoCampos({
                         as="select"
                         label="Categoría"
                         id={idCampo("categoriaProducto")}
-                        options={CATEGORIAS}
+                        options={opcionesCategoria}
                         placeholderOption="-- Selecciona una categoría --"
                         value={datos.categoria}
                         error={errores.categoria || ""}

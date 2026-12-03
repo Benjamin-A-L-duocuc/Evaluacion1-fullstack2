@@ -1,8 +1,9 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Layout from "./components/Layout";
 import AdminLayout from "./components/AdminLayout";
+import AlertMessage from "./components/AlertMessage";
 
 import Login from "./pages/Login";
 import Home from "./pages/Home";
@@ -22,7 +23,6 @@ import AdminHome from "./pages/admin/AdminHome";
 import AdminProducts from "./pages/admin/AdminProducts";
 import AdminSales from "./pages/admin/AdminSales";
 
-import { listarProductos } from "./data/productos";
 import {
     leerCarrito,
     guardarCarrito,
@@ -31,43 +31,170 @@ import {
     quitarItem,
     vaciarCarrito
 } from "./data/carrito";
-import { listarVentas, crearVenta } from "./data/ventas";
-import { obtenerSesion, guardarSesion, cerrarSesion } from "./utils/sesion";
-import { buscarCuenta } from "./data/usuarios";
+import { esAdministrador } from "./data/navegacion";
+import {
+    obtenerSesion,
+    guardarSesion,
+    cerrarSesion,
+    obtenerToken,
+    guardarToken
+} from "./utils/sesion";
+import { authApi, productosApi, categoriasApi, boletasApi } from "./services/athlexApi";
+import { adaptarProducto, adaptarBoleta, usuarioDesdeApi } from "./services/adaptadores";
 
 function App() {
-    const [sesion, setSesion] = useState(obtenerSesion());
-    const [productos, setProductos] = useState(listarProductos());
+    const [sesion, setSesion] = useState(function () {
+        return obtenerToken() ? obtenerSesion() : null;
+    });
+    const [productos, setProductos] = useState([]);
+    const [categorias, setCategorias] = useState([]);
     const [carrito, setCarrito] = useState(leerCarrito());
-    const [ventas, setVentas] = useState(listarVentas());
+    const [ventas, setVentas] = useState([]);
+    const [error, setError] = useState("");
 
-    function recargarProductos() {
-        setProductos(listarProductos());
+    const cargarCatalogo = useCallback(async function () {
+        const [listaProductos, listaCategorias] = await Promise.all([
+            productosApi.listar(),
+            categoriasApi.listar()
+        ]);
+        setProductos(listaProductos.map(adaptarProducto));
+        setCategorias(listaCategorias);
+    }, []);
+
+    const cargarVentas = useCallback(
+        async function () {
+            if (!sesion) {
+                setVentas([]);
+                return;
+            }
+            const lista = await boletasApi.listar();
+            setVentas(lista.map(adaptarBoleta));
+        },
+        [sesion]
+    );
+
+    useEffect(
+        function () {
+            let cancelado = false;
+
+            async function iniciar() {
+                try {
+                    await cargarCatalogo();
+                } catch (excepcion) {
+                    if (!cancelado) setError(excepcion.message);
+                }
+
+                if (obtenerToken()) {
+                    try {
+                        const datos = await authApi.me();
+                        const usuario = usuarioDesdeApi(datos);
+                        guardarSesion(usuario);
+                        if (!cancelado) setSesion(usuario);
+                    } catch (excepcion) {
+                        cerrarSesion();
+                        if (!cancelado) setSesion(null);
+                    }
+                }
+            }
+
+            iniciar();
+            return function () {
+                cancelado = true;
+            };
+        },
+        [cargarCatalogo]
+    );
+
+    useEffect(
+        function () {
+            cargarVentas().catch(function (excepcion) {
+                setError(excepcion.message);
+            });
+        },
+        [cargarVentas]
+    );
+
+    useEffect(
+        function () {
+            if (productos.length === 0) return;
+
+            setCarrito(function (actual) {
+                let cambio = false;
+
+                const siguiente = actual.map(function (item) {
+                    const producto = productos.find(function (candidato) {
+                        return candidato.id === item.productoId;
+                    });
+                    if (!producto) return item;
+
+                    const enOferta =
+                        producto.precioOferta !== null &&
+                        producto.precioOferta !== undefined;
+                    const precio = enOferta ? producto.precioOferta : producto.precio;
+
+                    if (precio !== item.precioUnitario) {
+                        cambio = true;
+                        return { ...item, precioUnitario: precio };
+                    }
+                    return item;
+                });
+
+                if (!cambio) return actual;
+                guardarCarrito(siguiente);
+                return siguiente;
+            });
+        },
+        [productos]
+    );
+
+    async function recargarProductos() {
+        try {
+            await cargarCatalogo();
+            setError("");
+        } catch (excepcion) {
+            setError(excepcion.message);
+        }
     }
 
-    function recargarVentas() {
-        setVentas(listarVentas());
+    async function recargarVentas() {
+        try {
+            await cargarVentas();
+            setError("");
+        } catch (excepcion) {
+            setError(excepcion.message);
+        }
     }
 
-    function iniciarSesion(correo, clave) {
-        const cuenta = buscarCuenta(correo, clave);
-        if (!cuenta) return null;
+    async function completarSesion(datos) {
+        guardarToken(datos.token);
 
-        const usuario = {
-            correo: cuenta.correo,
-            nombre: cuenta.nombre,
-            tipo: cuenta.tipo,
-            direccion: cuenta.direccion
-        };
+        let usuario = usuarioDesdeApi(datos);
+        try {
+            const perfil = await authApi.me();
+            usuario = usuarioDesdeApi(perfil);
+        } catch (excepcion) {
+            // Si /auth/me falla, mantenemos los datos mínimos del login.
+        }
 
         guardarSesion(usuario);
         setSesion(usuario);
         return usuario;
     }
 
+    async function iniciarSesion(correo, clave) {
+        const datos = await authApi.login(correo, clave);
+        return completarSesion(datos);
+    }
+
+    async function registrarCuenta(formulario) {
+        const datos = await authApi.registrar(formulario);
+        return completarSesion(datos);
+    }
+
     function cerrarSesionApp() {
         cerrarSesion();
         setSesion(null);
+        setVentas([]);
     }
 
     function agregarAlCarrito(productoId, cantidad, precioUnitario) {
@@ -93,10 +220,45 @@ function App() {
         setCarrito(nuevoCarrito);
     }
 
-    function registrarCompra(datos) {
-        const venta = crearVenta(datos);
-        recargarVentas();
-        return venta;
+    async function registrarCompra(items) {
+        const boleta = await boletasApi.crear(
+            items.map(function (item) {
+                return { productoId: item.productoId, cantidad: item.cantidad };
+            })
+        );
+
+        try {
+            await Promise.all([cargarCatalogo(), cargarVentas()]);
+        } catch (excepcion) {
+            setError(excepcion.message);
+        }
+
+        return adaptarBoleta(boleta);
+    }
+
+    async function crearProductoApp(datos) {
+        await productosApi.crear(datos);
+        await cargarCatalogo();
+    }
+
+    async function actualizarProductoApp(id, datos) {
+        await productosApi.actualizar(id, datos);
+        await cargarCatalogo();
+    }
+
+    async function eliminarProductoApp(id) {
+        await productosApi.desactivar(id);
+        await cargarCatalogo();
+    }
+
+    async function cambiarEstadoVenta(id, estado) {
+        await boletasApi.cambiarEstado(id, estado);
+        await cargarVentas();
+    }
+
+    async function eliminarVenta(id) {
+        await boletasApi.eliminar(id);
+        await cargarVentas();
     }
 
     function conLayout(elemento) {
@@ -107,12 +269,58 @@ function App() {
         );
     }
 
+    function rutaAdmin(contenido, active) {
+        return (
+            <AdminLayout sesion={sesion} onCerrarSesion={cerrarSesionApp} active={active}>
+                {contenido}
+            </AdminLayout>
+        );
+    }
+
+    function rutaProductosAdmin() {
+        if (!sesion) return <Navigate to="/" replace />;
+        if (!esAdministrador(sesion)) return <Navigate to="/admin/ventas" replace />;
+        return rutaAdmin(
+            <AdminProducts
+                productos={productos}
+                categorias={categorias}
+                onCrear={crearProductoApp}
+                onActualizar={actualizarProductoApp}
+                onEliminar={eliminarProductoApp}
+                recargarProductos={recargarProductos}
+            />,
+            "productos"
+        );
+    }
+
+    const destinoSesion =
+        sesion && (sesion.tipo === "Administrador" || sesion.tipo === "Vendedor")
+            ? "/admin"
+            : "/home";
+
     return (
         <BrowserRouter>
+            {error ? (
+                <div className="container pt-3">
+                    <AlertMessage tipo="error" show={true}>
+                        {error}
+                    </AlertMessage>
+                </div>
+            ) : null}
+
             <Routes>
                 <Route
                     path="/"
-                    element={<Login sesion={sesion} iniciarSesion={iniciarSesion} />}
+                    element={
+                        sesion ? (
+                            <Navigate to={destinoSesion} replace />
+                        ) : (
+                            <Login
+                                iniciarSesion={iniciarSesion}
+                                registrarCuenta={registrarCuenta}
+                            />
+                        )
+                    }
                 />
 
                 <Route
@@ -186,45 +394,24 @@ function App() {
 
                 <Route
                     path="/admin"
-                    element={
-                        <AdminLayout
-                            sesion={sesion}
-                            onCerrarSesion={cerrarSesionApp}
-                            active="inicio"
-                        >
-                            <AdminHome productos={productos} ventas={ventas} />
-                        </AdminLayout>
-                    }
+                    element={rutaAdmin(
+                        <AdminHome productos={productos} ventas={ventas} sesion={sesion} />,
+                        "inicio"
+                    )}
                 />
-                <Route
-                    path="/admin/productos"
-                    element={
-                        <AdminLayout
-                            sesion={sesion}
-                            onCerrarSesion={cerrarSesionApp}
-                            active="productos"
-                        >
-                            <AdminProducts
-                                productos={productos}
-                                recargarProductos={recargarProductos}
-                            />
-                        </AdminLayout>
-                    }
-                />
+                <Route path="/admin/productos" element={rutaProductosAdmin()} />
                 <Route
                     path="/admin/ventas"
-                    element={
-                        <AdminLayout
+                    element={rutaAdmin(
+                        <AdminSales
+                            ventas={ventas}
                             sesion={sesion}
-                            onCerrarSesion={cerrarSesionApp}
-                            active="ventas"
-                        >
-                            <AdminSales
-                                ventas={ventas}
-                                recargarVentas={recargarVentas}
-                            />
-                        </AdminLayout>
-                    }
+                            onCambiarEstado={cambiarEstadoVenta}
+                            onEliminar={eliminarVenta}
+                            recargarVentas={recargarVentas}
+                        />,
+                        "ventas"
+                    )}
                 />
 
                 <Route path="*" element={<Navigate to="/home" replace />} />

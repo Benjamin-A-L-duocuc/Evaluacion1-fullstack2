@@ -33,6 +33,7 @@ function ProductCard({
             />
             <Card.Body>
                 <Titulo className="card-title h5">{producto.nombre}</Titulo>
+                <span className="badge bg-secondary mb-2">{producto.categoria}</span>
                 {mostrarDescripcion ? (
                     <p className="text-secondary small">
                         {descripcion || producto.descripcionCorta}

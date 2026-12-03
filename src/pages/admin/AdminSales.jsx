@@ -6,16 +6,13 @@ import EncabezadoPanel from "../../components/EncabezadoPanel";
 import EstadoVacio from "../../components/EstadoVacio";
 import Precio from "../../components/Precio";
 import SummaryCard from "../../components/SummaryCard";
-import {
-    actualizarVenta,
-    eliminarVenta,
-    reiniciarVentas
-} from "../../data/ventas";
+import { esAdministrador } from "../../data/navegacion";
+import { ESTADOS_BOLETA, estadoApi } from "../../services/adaptadores";
 
-const ESTADOS = ["Pendiente", "En tránsito", "Entregado", "Cancelado"];
-
-function AdminSales({ ventas, recargarVentas }) {
+function AdminSales({ ventas, sesion, onCambiarEstado, onEliminar, recargarVentas }) {
     const [aviso, setAviso] = useState("");
+    const [error, setError] = useState("");
+    const administrador = esAdministrador(sesion);
 
     const totalRecaudado = ventas.reduce(function (total, venta) {
         return total + Number(venta.total);
@@ -29,24 +26,41 @@ function AdminSales({ ventas, recargarVentas }) {
         return venta.estado === "Pendiente";
     }).length;
 
-    function cambiarEstado(id, estado) {
-        actualizarVenta(id, { estado: estado });
-        recargarVentas();
-        setAviso("Estado del pedido actualizado.");
+    function cambiarEstado(id, etiqueta) {
+        setAviso("");
+        setError("");
+        onCambiarEstado(id, estadoApi(etiqueta))
+            .then(function () {
+                setAviso("Estado del pedido actualizado.");
+            })
+            .catch(function (excepcion) {
+                setError(excepcion.message || "No se pudo actualizar el estado.");
+            });
     }
 
     function eliminar(id) {
         if (!window.confirm("¿Eliminar este registro de venta?")) return;
-        eliminarVenta(id);
-        recargarVentas();
-        setAviso("Registro de venta eliminado.");
+        setAviso("");
+        setError("");
+        onEliminar(id)
+            .then(function () {
+                setAviso("Registro de venta eliminado.");
+            })
+            .catch(function (excepcion) {
+                setError(excepcion.message || "No se pudo eliminar la venta.");
+            });
     }
 
-    function restaurar() {
-        if (!window.confirm("¿Restaurar el historial de ventas de demostración?")) return;
-        reiniciarVentas();
-        recargarVentas();
-        setAviso("Historial de ventas restaurado.");
+    function actualizar() {
+        setAviso("");
+        setError("");
+        recargarVentas()
+            .then(function () {
+                setAviso("Historial actualizado desde el servidor.");
+            })
+            .catch(function (excepcion) {
+                setError(excepcion.message || "No se pudo actualizar el historial.");
+            });
     }
 
     return (
@@ -58,13 +72,14 @@ function AdminSales({ ventas, recargarVentas }) {
                 tituloClassName="h3 mb-1"
                 subtitulo="Consulta el historial de ventas de la tienda."
                 accion={
-                    <Boton type="button" variante="outline" onClick={restaurar}>
-                        Restaurar historial
+                    <Boton type="button" variante="outline" onClick={actualizar}>
+                        Actualizar historial
                     </Boton>
                 }
             />
 
             <AlertMessage show={Boolean(aviso)}>{aviso}</AlertMessage>
+            <AlertMessage tipo="error" show={Boolean(error)}>{error}</AlertMessage>
 
             <div className="row g-3 mb-4">
                 <div className="col-md-4">
@@ -100,7 +115,7 @@ function AdminSales({ ventas, recargarVentas }) {
                                 <th>Cant.</th>
                                 <th>Total</th>
                                 <th>Estado</th>
-                                <th>Acciones</th>
+                                {administrador ? <th>Acciones</th> : null}
                             </tr>
                         </thead>
                         <tbody>
@@ -121,11 +136,12 @@ function AdminSales({ ventas, recargarVentas }) {
                                             <select
                                                 className="form-select form-select-sm"
                                                 value={venta.estado}
+                                                disabled={!administrador}
                                                 onChange={function (e) {
                                                     cambiarEstado(venta.id, e.target.value);
                                                 }}
                                             >
-                                                {ESTADOS.map(function (estado) {
+                                                {ESTADOS_BOLETA.map(function (estado) {
                                                     return (
                                                         <option key={estado} value={estado}>
                                                             {estado}
@@ -134,19 +150,21 @@ function AdminSales({ ventas, recargarVentas }) {
                                                 })}
                                             </select>
                                         </td>
-                                        <td>
-                                            <Boton
-                                                type="button"
-                                                variante="outline"
-                                                tamano="sm"
-                                                title="Eliminar registro"
-                                                onClick={function () {
-                                                    eliminar(venta.id);
-                                                }}
-                                            >
-                                                🗑️
-                                            </Boton>
-                                        </td>
+                                        {administrador ? (
+                                            <td>
+                                                <Boton
+                                                    type="button"
+                                                    variante="outline"
+                                                    tamano="sm"
+                                                    title="Eliminar registro"
+                                                    onClick={function () {
+                                                        eliminar(venta.id);
+                                                    }}
+                                                >
+                                                    🗑️
+                                                </Boton>
+                                            </td>
+                                        ) : null}
                                     </tr>
                                 );
                             })}
@@ -157,9 +175,16 @@ function AdminSales({ ventas, recargarVentas }) {
                 {ventas.length === 0 ? (
                     <EstadoVacio
                         variante="texto"
-                        mensaje="No hay ventas registradas. Puedes restaurar el historial de demostración."
+                        mensaje="No hay ventas registradas. Los pedidos de los clientes aparecerán aquí."
                     />
                 ) : null}
+
+                {administrador ? null : (
+                    <p className="text-secondary small mb-0 mt-3">
+                        Perfil Vendedor: puedes revisar los pedidos, pero solo un administrador
+                        puede cambiar su estado o eliminarlos.
+                    </p>
+                )}
             </Card>
         </>
     );

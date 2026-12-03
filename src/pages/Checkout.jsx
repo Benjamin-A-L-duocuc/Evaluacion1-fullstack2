@@ -1,13 +1,13 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Container, Row, Col, Card } from "react-bootstrap";
+import AlertMessage from "../components/AlertMessage";
 import Boton from "../components/Boton";
 import CampoFormulario from "../components/CampoFormulario";
 import EncabezadoPanel from "../components/EncabezadoPanel";
 import EstadoVacio from "../components/EstadoVacio";
 import Precio from "../components/Precio";
 import { fechaHoy } from "../utils/formato";
-import { calcularTotal } from "../data/carrito";
 import {
     esVacio,
     reglaNombre,
@@ -87,6 +87,8 @@ function validarCampo(campo, valor, datos) {
 
 function Checkout({ sesion, carrito, productos, registrarCompra, vaciarCarrito }) {
     const navegar = useNavigate();
+    const [errorPedido, setErrorPedido] = useState("");
+    const [enviando, setEnviando] = useState(false);
 
     const [formulario, setFormulario] = useState({
         nombre: sesion ? sesion.nombre : "",
@@ -117,19 +119,26 @@ function Checkout({ sesion, carrito, productos, registrarCompra, vaciarCarrito }
     const items = carrito.map(function (item) {
         const producto = productos.find(function (p) { return p.id === item.productoId; });
         if (!producto) return null;
+
+        const enOferta =
+            producto.precioOferta !== null && producto.precioOferta !== undefined;
+        const precioUnitario = enOferta ? producto.precioOferta : producto.precio;
+
         return {
             productoId: producto.id,
             nombre: producto.nombre,
             codigo: producto.codigo,
             cantidad: item.cantidad,
-            precioUnitario: item.precioUnitario,
-            subtotal: item.cantidad * item.precioUnitario
+            precioUnitario: precioUnitario,
+            subtotal: item.cantidad * precioUnitario
         };
     }).filter(function (item) { return item !== null; });
 
-    const subtotal = calcularTotal(carrito);
-    const costoEnvio = formulario.entrega === "retiro" ? 0 : subtotal >= 50000 ? 0 : 4990;
-    const total = subtotal + costoEnvio;
+    const subtotal = items.reduce(function (total, item) {
+        return total + item.subtotal;
+    }, 0);
+    const costoEnvio = 0;
+    const total = subtotal;
 
     function cambiarCampo(campo, valor) {
         let valorLimpio = valor;
@@ -157,7 +166,7 @@ function Checkout({ sesion, carrito, productos, registrarCompra, vaciarCarrito }
         setErrores(nuevosErrores);
     }
 
-    function enviarPedido(evento) {
+    async function enviarPedido(evento) {
         evento.preventDefault();
 
         const nuevosErrores = {};
@@ -194,37 +203,57 @@ function Checkout({ sesion, carrito, productos, registrarCompra, vaciarCarrito }
             return;
         }
 
-        items.forEach(function (item) {
-            registrarCompra({
-                fecha: fecha,
-                cliente: formulario.correo,
-                producto: item.nombre,
-                cantidad: item.cantidad,
-                total: item.subtotal,
-                estado: "Pendiente"
-            });
-        });
+        setErrorPedido("");
+        setEnviando(true);
 
-        const resumen = {
-            numeroPedido: numeroPedido,
-            fecha: fecha,
-            cliente: formulario.nombre,
-            correo: formulario.correo,
-            telefono: formulario.telefono,
-            direccion:
-                formulario.entrega === "retiro"
-                    ? "Retiro en tienda: Av. Athletic 1234, Santiago"
-                    : formulario.direccion + ", " + formulario.comuna,
-            entrega: formulario.entrega,
-            pago: formulario.pago,
-            items: items,
-            subtotal: subtotal,
-            envio: costoEnvio,
-            total: total
-        };
+        try {
+            const boleta = await registrarCompra(items);
 
-        vaciarCarrito();
-        navegar("/compra-exitosa", { state: resumen });
+            const resumen = {
+                numeroPedido: "A-" + boleta.id,
+                fecha: boleta.fecha || fecha,
+                cliente: formulario.nombre,
+                correo: formulario.correo,
+                telefono: formulario.telefono,
+                direccion:
+                    formulario.entrega === "retiro"
+                        ? "Retiro en tienda: Av. Athletic 1234, Santiago"
+                        : formulario.direccion + ", " + formulario.comuna,
+                entrega: formulario.entrega,
+                pago: formulario.pago,
+                items: items,
+                subtotal: subtotal,
+                envio: costoEnvio,
+                total: boleta.total || total
+            };
+
+            vaciarCarrito();
+            navegar("/compra-exitosa", { state: resumen });
+        } catch (excepcion) {
+            setErrorPedido(
+                excepcion.message ||
+                    "No se pudo registrar el pedido. Revisa el stock disponible e inténtalo nuevamente."
+            );
+        } finally {
+            setEnviando(false);
+        }
+    }
+
+    if (!sesion) {
+        return (
+            <main className="py-5">
+                <Container>
+                    <EstadoVacio
+                        titulo="Inicia sesión para comprar"
+                        tituloAs="h1"
+                        tituloClassName="h3 mb-2"
+                        mensaje="El registro de boletas requiere una sesión activa con token JWT."
+                        mensajeClassName="text-secondary mb-3"
+                        accion={<Boton to="/">Ir a iniciar sesión</Boton>}
+                    />
+                </Container>
+            </main>
+        );
     }
 
     if (items.length === 0) {
@@ -259,6 +288,10 @@ function Checkout({ sesion, carrito, productos, registrarCompra, vaciarCarrito }
                         </Boton>
                     }
                 />
+
+                <AlertMessage tipo="error" show={Boolean(errorPedido)}>
+                    {errorPedido}
+                </AlertMessage>
 
                 <form id="formCheckout" noValidate onSubmit={enviarPedido}>
                     <Row className="g-4">
@@ -539,8 +572,14 @@ function Checkout({ sesion, carrito, productos, registrarCompra, vaciarCarrito }
                                     <Precio className="precio" valor={total} />
                                 </div>
 
-                                <Boton type="submit" variante="acento" bloque tamano="lg">
-                                    Confirmar y pagar
+                                <Boton
+                                    type="submit"
+                                    variante="acento"
+                                    bloque
+                                    tamano="lg"
+                                    disabled={enviando}
+                                >
+                                    {enviando ? "Registrando pedido…" : "Confirmar y pagar"}
                                 </Boton>
                                 <p className="text-secondary small mt-3 mb-0">
                                     Al confirmar aceptas los términos de la compra de

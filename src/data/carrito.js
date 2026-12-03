@@ -6,10 +6,7 @@
 
 const CLAVE_CARRITO = "athlex_carrito_react";
 
-export const carritoInicial = [
-    { productoId: 1, cantidad: 1, precioUnitario: 49990 },
-    { productoId: 2, cantidad: 2, precioUnitario: 24990 }
-];
+export const carritoInicial = [];
 
 export function guardarCarrito(items) {
     localStorage.setItem(CLAVE_CARRITO, JSON.stringify(items));
@@ -18,14 +15,12 @@ export function guardarCarrito(items) {
 export function leerCarrito() {
     const datos = localStorage.getItem(CLAVE_CARRITO);
     if (!datos) {
-        guardarCarrito(carritoInicial);
-        return carritoInicial.map(function (item) { return { ...item }; });
+        return [];
     }
     try {
         return JSON.parse(datos);
     } catch (error) {
-        guardarCarrito(carritoInicial);
-        return carritoInicial.map(function (item) { return { ...item }; });
+        return [];
     }
 }
 

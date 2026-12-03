@@ -4,7 +4,7 @@ import { Container, Row, Col } from "react-bootstrap";
 import Boton from "../components/Boton";
 import EncabezadoPanel from "../components/EncabezadoPanel";
 import ProductCard from "../components/ProductCard";
-import { obtenerDestacados } from "../data/productos";
+import { obtenerDestacados } from "../utils/destacados";
 
 function Home({ productos, onAgregar }) {
     const [correoNewsletter, setCorreoNewsletter] = useState("");

@@ -40,8 +40,11 @@ function ProductDetail({ productos, onAgregar }) {
         return item.id === producto.relacionadoId;
     });
 
+    const enOferta = producto.precioOferta !== null && producto.precioOferta !== undefined;
+    const precioUnitario = enOferta ? producto.precioOferta : producto.precio;
+
     function manejarAgregar() {
-        onAgregar(producto.id, cantidad, producto.precio);
+        onAgregar(producto.id, cantidad, precioUnitario);
         setAgregado(true);
         window.setTimeout(function () {
             setAgregado(false);
@@ -49,7 +52,7 @@ function ProductDetail({ productos, onAgregar }) {
     }
 
     function comprarAhora() {
-        onAgregar(producto.id, cantidad, producto.precio);
+        onAgregar(producto.id, cantidad, precioUnitario);
         navegar("/checkout");
     }
 
@@ -100,7 +103,13 @@ function ProductDetail({ productos, onAgregar }) {
                                 {producto.rating} · {producto.resenas} reseñas
                             </span>
                         </p>
-                        <Precio as="p" className="precio mb-3" valor={producto.precio} />
+                        <Precio
+                            as="p"
+                            className="precio mb-3"
+                            valor={precioUnitario}
+                            anterior={enOferta ? producto.precio : undefined}
+                            oferta={enOferta}
+                        />
 
                         <p className="text-secondary">{producto.descripcion}</p>
 
@@ -144,7 +153,7 @@ function ProductDetail({ productos, onAgregar }) {
                                 <Precio
                                     as="p"
                                     className="precio-total mb-0"
-                                    valor={producto.precio * cantidad}
+                                    valor={precioUnitario * cantidad}
                                 >
                                     Total:{" "}
                                 </Precio>
